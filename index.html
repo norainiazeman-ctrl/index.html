@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Dashboard Eksekutif - Google Sheets Sync</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts (Inter & Plus Jakarta Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <!-- Chart.js for data analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        emerald: {
+                            850: '#063b2c',
+                            900: '#022c22',
+                            950: '#011c15',
+                        },
+                        gold: {
+                            100: '#fef3c7',
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                            600: '#d97706',
+                            700: '#b45309',
+                            800: '#92400e',
+                            custom: '#d4af37'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        heading: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Luxury Styling */
+        body {
+            background-color: #f4f7f5;
+            color: #1a2e26;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #f59e0b 0%, #d4af37 50%, #b45309 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .gold-border-gradient {
+            border-image: linear-gradient(to right, #d4af37, #f59e0b, #b45309) 1;
+        }
+
+        .bg-emerald-gradient {
+            background: linear-gradient(135deg, #022c22 0%, #064e3b 50%, #0f5132 100%);
+        }
+
+        .card-gold-glow {
+            box-shadow: 0 4px 20px -2px rgba(212, 175, 55, 0.15);
+        }
+
+        .gold-badge {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 1px solid #f59e0b;
+            color: #92400e;
+        }
+
+        /* Print styles for PDF export */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+            .card-print {
+                border: 1px solid #d1d5db !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+            .print-header {
+                display: flex !important;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 2px solid #d4af37;
+                padding-bottom: 12px;
+                margin-bottom: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-white">
+
+    <!-- Top Header Navigation -->
+    <header class="bg-emerald-gradient text-white shadow-xl border-b-2 border-gold-custom no-print sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                
+                <!-- Logo & Title -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 rounded-xl bg-gold-custom/20 border border-gold-custom/50 flex items-center justify-center text-gold-400 shadow-inner">
+                        <i class="fa-solid me-0 fa-chart-line text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h1 class="text-xl sm:text-2xl font-bold font-heading tracking-tight text-white">Laporan Dashboard Eksekutif</h1>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold gold-badge">
+                                Live Sync
+                            </span>
+                        </div>
+                        <p class="text-xs text-emerald-200 flex items-center gap-1 mt-0.5">
+                            <i class="fa-solid fa-link text-gold-400 text-[10px]"></i>
+                            <span>Sumber Data Direct Google Sheet</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Live Status Badge -->
+                    <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-xs">
+                        <span class="relative flex h-2.5 w-2.5">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        </span>
+                        <span class="text-emerald-200" id="syncStatusText">Data Terkini</span>
+                        <span class="text-gold-400 font-mono text-[11px]" id="lastSyncTime">--:--</span>
+                    </div>
+
+                    <!-- Refresh Button -->
+                    <button id="btnRefresh" onclick="fetchCSVData()" class="px-3.5 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 border border-gold-500/40 text-gold-300 font-medium text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 shadow-sm active:scale-95">
+                        <i class="fa-solid fa-rotate text-gold-400" id="refreshIcon"></i>
+                        <span>Kemas Kini Data</span>
+                    </button>
+
+                    <!-- Auto Refresh Toggle -->
+                    <div class="flex items-center gap-1.5 bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-800">
+                        <input type="checkbox" id="toggleAutoSync" onchange="toggleAutoRefresh()" class="w-3.5 h-3.5 accent-gold-500 rounded cursor-pointer">
+                        <label for="toggleAutoSync" class="text-xs text-emerald-200 cursor-pointer select-none">Auto (30s)</label>
+                    </div>
+
+                    <!-- Print / Export PDF Button -->
+                    <button onclick="triggerPrintPDF()" class="px-4 py-2 rounded-lg bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-600 hover:to-gold-700 text-emerald-950 font-bold text-xs sm:text-sm transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-gold-500/20 active:scale-95">
+                        <i class="fa-solid fa-file-pdf text-emerald-950"></i>
+                        <span>Simpan / Cetak PDF</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Print-Only Header (Appears on printed PDF) -->
+        <div class="hidden print-header">
+            <div>
+                <h1 class="text-2xl font-bold text-emerald-950">LAPORAN DASHBOARD EKSEKUTIF</h1>
+                <p class="text-xs text-gray-600">Jadual Ringkasan & Analisis Google Sheets</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-gray-500">Tarikh Cetakan: <span id="printDate" class="font-semibold text-gray-800"></span></p>
+                <p class="text-xs text-gray-500">Status Data: <span class="text-emerald-700 font-semibold">Terkini Direct Sheet</span></p>
+            </div>
+        </div>
+
+        <!-- Filter Controls Section (No Print) -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-900/10 no-print transition-all">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm">
+                        <i class="fa-solid fa-filter text-gold-600"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-emerald-950 uppercase tracking-wider font-heading">Penapis Data (Filters)</h2>
+                        <p class="text-xs text-gray-500">Tapis data secara spontan tanpa mengubah nombor asal</p>
+                    </div>
+                </div>
+
+                <!-- Dynamic Filter Inputs Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 flex-grow lg:max-w-4xl">
+                    
+                    <!-- Search Input -->
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Carian teks / nilai..." 
+                            class="w-full pl-8 pr-3 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-gold-500 outline-none transition-all">
+                    </div>
+
+                    <!-- Dynamic Filter Dropdown 1 -->
+                    <div>
+                        <select id="filterColumn1" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-gold-500 outline-none text-gray-700 font-medium">
+                            <option value="">Semua Kategori (Ruangan 1)</option>
+                        </select>
+                    </div>
+
+                    <!-- Dynamic Filter Dropdown 2 -->
+                    <div>
+                        <select id="filterColumn2" onchange="applyFilters()" class="w-full py-2 px-3 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-gold-500 focus:border-gold-500 outline-none text-gray-700 font-medium">
+                            <option value="">Semua Status / Jenis (Ruangan 2)</option>
+                        </select>
+                    </div>
+
+                    <!-- Reset Filters Button -->
+                    <button onclick="resetFilters()" class="py-2 px-4 rounded-lg bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-600 border border-gray-200 text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-arrow-rotate-left"></i>
+                        <span>Reset Penapis</span>
+                    </button>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- KPI Summary Cards Section -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiSection">
+            
+            <!-- Card 1: Total Records -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 relative overflow-hidden group hover:shadow-md transition-all">
+                <div class="absolute top-0 right-0 w-2 h-full bg-emerald-700"></div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 font-heading">Jumlah Rekod</p>
+                        <h3 class="text-2xl sm:text-3xl font-extrabold text-emerald-950 mt-1 font-heading" id="kpiTotalRecords">0</h3>
+                        <p class="text-[11px] text-emerald-700 mt-1 font-medium" id="kpiSubRecords">Memuatkan data...</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center text-xl border border-emerald-100">
+                        <i class="fa-solid fa-database text-gold-600"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Numeric Metric Sum -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 relative overflow-hidden group hover:shadow-md transition-all">
+                <div class="absolute top-0 right-0 w-2 h-full bg-gold-500"></div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 font-heading" id="kpiLabelSum">Jumlah Nilai Utama</p>
+                        <h3 class="text-2xl sm:text-3xl font-extrabold text-emerald-950 mt-1 font-heading" id="kpiTotalSum">0</h3>
+                        <p class="text-[11px] text-gold-700 mt-1 font-medium" id="kpiSubSum">Hasil tambah angka terpilih</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-gold-50 text-gold-700 flex items-center justify-center text-xl border border-gold-200">
+                        <i class="fa-solid fa-coins text-gold-600"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Numeric Metric Average -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 relative overflow-hidden group hover:shadow-md transition-all">
+                <div class="absolute top-0 right-0 w-2 h-full bg-emerald-600"></div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 font-heading" id="kpiLabelAvg">Purata Nilai</p>
+                        <h3 class="text-2xl sm:text-3xl font-extrabold text-emerald-950 mt-1 font-heading" id="kpiAverage">0</h3>
+                        <p class="text-[11px] text-emerald-700 mt-1 font-medium">Kiraan purata tepat</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center text-xl border border-emerald-100">
+                        <i class="fa-solid fa-calculator text-gold-600"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 4: Filter Status -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 relative overflow-hidden group hover:shadow-md transition-all">
+                <div class="absolute top-0 right-0 w-2 h-full bg-emerald-900"></div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 font-heading">Rekod Ditapis</p>
+                        <h3 class="text-2xl sm:text-3xl font-extrabold text-emerald-950 mt-1 font-heading" id="kpiFilteredCount">0</h3>
+                        <p class="text-[11px] text-gray-500 mt-1 font-medium" id="kpiFilterPercent">100% dipaparkan</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-gray-100 text-gray-700 flex items-center justify-center text-xl border border-gray-200">
+                        <i class="fa-solid fa-list-check text-emerald-800"></i>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Charts Visualizations Section -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Main Bar Chart (2 columns width) -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 card-print">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-gold-600"></i>
+                        <h3 class="font-bold text-emerald-950 text-base font-heading" id="barChartTitle">Analisis Pengagihan Utama</h3>
+                    </div>
+                    <span class="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full font-medium">Carta Visual</span>
+                </div>
+                <div class="h-64 sm:h-72 relative">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Pie/Doughnut Distribution Chart (1 column width) -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-900/10 card-print">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-gold-600"></i>
+                        <h3 class="font-bold text-emerald-950 text-base font-heading" id="pieChartTitle">Pecahan Peratusan</h3>
+                    </div>
+                    <span class="text-xs bg-gold-50 text-gold-800 border border-gold-200 px-2.5 py-1 rounded-full font-medium">Proporsi</span>
+                </div>
+                <div class="h-64 sm:h-72 relative flex items-center justify-center">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Detailed Data Table Section -->
+        <section class="bg-white rounded-2xl shadow-sm border border-emerald-900/10 overflow-hidden card-print">
+            
+            <!-- Table Header Bar -->
+            <div class="p-5 border-b border-gray-100 bg-gradient-to-r from-emerald-950 to-emerald-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-gold-500/20 border border-gold-400/40 flex items-center justify-center text-gold-400">
+                        <i class="fa-solid fa-table"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-white font-heading">Jadual Laporan Terperinci</h3>
+                        <p class="text-xs text-emerald-200">Semua data dipaparkan mengikut format asal Google Sheet</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 no-print">
+                    <label for="pageSize" class="text-xs text-emerald-200">Tunjuk:</label>
+                    <select id="pageSize" onchange="changePageSize()" class="bg-emerald-900 border border-emerald-700 text-xs text-white rounded px-2 py-1 outline-none">
+                        <option value="10">10 baris</option>
+                        <option value="25" selected>25 baris</option>
+                        <option value="50">50 baris</option>
+                        <option value="100">100 baris</option>
+                        <option value="999999">Semua</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Table Responsive Wrapper -->
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm" id="dataTable">
+                    <thead>
+                        <tr id="tableHeaderRow" class="bg-emerald-50 text-emerald-950 border-b border-emerald-200 font-semibold uppercase tracking-wider text-[11px]">
+                            <th class="p-4 text-center">Memuatkan header...</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-gray-100 text-gray-700">
+                        <tr>
+                            <td class="p-8 text-center text-gray-400" flex justify-center items-center>
+                                <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gold-500 border-t-transparent"></div>
+                                <p class="mt-2 text-xs font-medium text-gray-500">Sedang mengambil data daripada Google Sheet...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table Pagination & Footer -->
+            <div class="p-4 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 no-print">
+                <div class="text-xs text-gray-600 font-medium" id="paginationInfo">
+                    Menunjukkan 0 - 0 daripada 0 rekod
+                </div>
+                <div class="flex items-center gap-1.5" id="paginationButtons">
+                    <!-- Dynamic Pagination Buttons -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Dashboard Footer (No Print) -->
+    <footer class="bg-emerald-950 border-t border-emerald-800 text-emerald-300 py-6 px-4 text-center text-xs no-print mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-gold-400"></span>
+                <span class="font-medium text-white">Laporan Dashboard Eksekutif</span>
+                <span class="text-emerald-500">| Warna Hijau & Gold Edition</span>
+            </div>
+            <p class="text-emerald-400">Data dikekalkan mengikut spreadsheet asal • Sedia untuk Cetakan PDF</p>
+        </div>
+    </footer>
+
+    <script>
+        // Google Sheet Published CSV Link
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTyLDKJn0ivS0jQ1MpoDJKMiXbzFJKRXvmcojQC90lYxfIzlG01ZwN-RmFNwyeIpg/pub?output=csv';
+
+        // Global Application State
+        let rawDataset = [];
+        let filteredDataset = [];
+        let headers = [];
+        let numericColumns = [];
+        let categoricalColumns = [];
+        
+        let currentPage = 1;
+        let pageSize = 25;
+        let sortColumn = null;
+        let sortAscending = true;
+
+        let autoSyncInterval = null;
+        let barChartInstance = null;
+        let pieChartInstance = null;
+
+        // Color Palette (Hijau & Gold Theme)
+        const THEME_COLORS = [
+            '#047857', '#d97706', '#0f5132', '#f59e0b', 
+            '#064e3b', '#b45309', '#10b981', '#fbbf24',
+            '#022c22', '#d4af37', '#059669', '#92400e'
+        ];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchCSVData();
+        });
+
+        // Fetch CSV directly from Google Sheet Link
+        function fetchCSVData() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            const syncStatusText = document.getElementById('syncStatusText');
+            
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            if (syncStatusText) syncStatusText.innerText = 'Mengemaskini...';
+
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                    
+                    if (results.data && results.data.length > 0) {
+                        processParsedData(results.data, results.meta.fields);
+                        updateSyncTimeStatus(true);
+                    } else {
+                        handleFetchError('Data kosong atau gagal dibaca daripada CSV link.');
+                    }
+                },
+                error: function(err) {
+                    if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                    console.error('PapaParse Error:', err);
+                    handleFetchError('Gagal menyambung ke link Google Sheet.');
+                }
+            });
+        }
+
+        function processParsedData(data, fields) {
+            rawDataset = data;
+            headers = fields || Object.keys(data[0]);
+
+            // Detect column types (Numeric vs Categorical)
+            numericColumns = [];
+            categoricalColumns = [];
+
+            headers.forEach(header => {
+                let numericCount = 0;
+                let sampleSize = Math.min(data.length, 30);
+                
+                for (let i = 0; i < sampleSize; i++) {
+                    const val = data[i][header];
+                    if (val !== undefined && val !== null && val !== '') {
+                        // Strip currency symbols like RM, $, commas for testing numeric
+                        const cleanVal = String(val).replace(/RM|\$|,/gi, '').trim();
+                        if (!isNaN(cleanVal) && cleanVal !== '') {
+                            numericCount++;
+                        }
+                    }
+                }
+
+                // If majority of sampled non-empty values are numeric
+                if (numericCount >= sampleSize * 0.6) {
+                    numericColumns.push(header);
+                } else {
+                    categoricalColumns.push(header);
+                }
+            });
+
+            // Populate Filter Dropdowns dynamically
+            populateFilterDropdowns();
+
+            // Reset Filter view
+            applyFilters();
+        }
+
+        function populateFilterDropdowns() {
+            const select1 = document.getElementById('filterColumn1');
+            const select2 = document.getElementById('filterColumn2');
+
+            select1.innerHTML = '<option value="">Semua Kategori (Ruangan 1)</option>';
+            select2.innerHTML = '<option value="">Semua Status / Jenis (Ruangan 2)</option>';
+
+            if (headers.length === 0) return;
+
+            // Choose best categorical or text columns for dropdown filters
+            const col1 = categoricalColumns[0] || headers[0];
+            const col2 = categoricalColumns[1] || headers[1] || headers[0];
+
+            select1.options[0].text = `Semua ${col1}`;
+            select1.setAttribute('data-col', col1);
+
+            select2.options[0].text = `Semua ${col2}`;
+            select2.setAttribute('data-col', col2);
+
+            // Populate unique values
+            const uniqueVals1 = [...new Set(rawDataset.map(r => r[col1]).filter(Boolean))].sort();
+            const uniqueVals2 = [...new Set(rawDataset.map(r => r[col2]).filter(Boolean))].sort();
+
+            uniqueVals1.forEach(val => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = val;
+                select1.appendChild(opt);
+            });
+
+            uniqueVals2.forEach(val => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = val;
+                select2.appendChild(opt);
+            });
+        }
+
+        function applyFilters() {
+            const searchText = document.getElementById('searchInput').value.toLowerCase().trim();
+            
+            const select1 = document.getElementById('filterColumn1');
+            const col1 = select1.getAttribute('data-col');
+            const val1 = select1.value;
+
+            const select2 = document.getElementById('filterColumn2');
+            const col2 = select2.getAttribute('data-col');
+            const val2 = select2.value;
+
+            filteredDataset = rawDataset.filter(row => {
+                // Check Search Query across all fields
+                if (searchText) {
+                    const matchSearch = headers.some(h => {
+                        return row[h] && String(row[h]).toLowerCase().includes(searchText);
+                    });
+                    if (!matchSearch) return false;
+                }
+
+                // Check Dropdown 1
+                if (val1 && col1 && row[col1] !== val1) {
+                    return false;
+                }
+
+                // Check Dropdown 2
+                if (val2 && col2 && row[col2] !== val2) {
+                    return false;
+                }
+
+                return true;
+            });
+
+            // Reset page number
+            currentPage = 1;
+
+            // Update UI components
+            updateKPICards();
+            renderTable();
+            renderCharts();
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filterColumn1').value = '';
+            document.getElementById('filterColumn2').value = '';
+            applyFilters();
+        }
+
+        function updateKPICards() {
+            const totalCount = rawDataset.length;
+            const filteredCount = filteredDataset.length;
+
+            document.getElementById('kpiTotalRecords').innerText = totalCount.toLocaleString('ms-MY');
+            document.getElementById('kpiSubRecords').innerText = `${filteredCount} rekod aktif`;
+
+            document.getElementById('kpiFilteredCount').innerText = filteredCount.toLocaleString('ms-MY');
+            const percent = totalCount > 0 ? ((filteredCount / totalCount) * 100).toFixed(1) : 0;
+            document.getElementById('kpiFilterPercent').innerText = `${percent}% daripada keseluruhan`;
+
+            // Numerical Metric KPI Calculation
+            if (numericColumns.length > 0) {
+                const mainNumCol = numericColumns[0];
+                document.getElementById('kpiLabelSum').innerText = `Jumlah ${mainNumCol}`;
+                document.getElementById('kpiLabelAvg').innerText = `Purata ${mainNumCol}`;
+
+                let sum = 0;
+                let validCount = 0;
+
+                filteredDataset.forEach(row => {
+                    const rawVal = row[mainNumCol];
+                    if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+                        const num = parseFloat(String(rawVal).replace(/RM|\$|,/gi, '').trim());
+                        if (!isNaN(num)) {
+                            sum += num;
+                            validCount++;
+                        }
+                    }
+                });
+
+                const avg = validCount > 0 ? sum / validCount : 0;
+
+                document.getElementById('kpiTotalSum').innerText = formatFormattedNumber(sum);
+                document.getElementById('kpiAverage').innerText = formatFormattedNumber(avg);
+            } else {
+                document.getElementById('kpiTotalSum').innerText = '-';
+                document.getElementById('kpiAverage').innerText = '-';
+            }
+        }
+
+        function formatFormattedNumber(val) {
+            if (val >= 1000000) {
+                return val.toLocaleString('ms-MY', { maximumFractionDigits: 2 });
+            } else if (Number.isInteger(val)) {
+                return val.toLocaleString('ms-MY');
+            } else {
+                return val.toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        }
+
+        function renderTable() {
+            const thead = document.getElementById('tableHeaderRow');
+            const tbody = document.getElementById('tableBody');
+
+            if (headers.length === 0) {
+                thead.innerHTML = '<th class="p-4 text-center">Tiada Ruangan</th>';
+                tbody.innerHTML = '<tr><td class="p-4 text-center text-gray-500">Tiada Data Ditemui</td></tr>';
+                return;
+            }
+
+            // Render Header with Sort Buttons
+            thead.innerHTML = headers.map(h => {
+                const isSorted = sortColumn === h;
+                const icon = isSorted ? (sortAscending ? 'fa-sort-up text-gold-500' : 'fa-sort-down text-gold-500') : 'fa-sort text-gray-300';
+                return `
+                    <th onclick="sortTable('${h}')" class="p-3 sm:p-4 font-bold text-emerald-900 border-b border-emerald-200 cursor-pointer hover:bg-emerald-100/70 transition-colors select-none">
+                        <div class="flex items-center justify-between gap-1">
+                            <span>${escapeHtml(h)}</span>
+                            <i class="fa-solid ${icon} text-xs"></i>
+                        </div>
+                    </th>
+                `;
+            }).join('');
+
+            // Apply Sorting if active
+            let dataToDisplay = [...filteredDataset];
+            if (sortColumn) {
+                dataToDisplay.sort((a, b) => {
+                    let valA = a[sortColumn] || '';
+                    let valB = b[sortColumn] || '';
+
+                    // Try numeric comparison
+                    const numA = parseFloat(String(valA).replace(/RM|\$|,/gi, '').trim());
+                    const numB = parseFloat(String(valB).replace(/RM|\$|,/gi, '').trim());
+
+                    if (!isNaN(numA) && !isNaN(numB)) {
+                        return sortAscending ? numA - numB : numB - numA;
+                    }
+
+                    // Text comparison
+                    valA = String(valA).toLowerCase();
+                    valB = String(valB).toLowerCase();
+                    if (valA < valB) return sortAscending ? -1 : 1;
+                    if (valA > valB) return sortAscending ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            // Pagination slice
+            const totalRows = dataToDisplay.length;
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, totalRows);
+            const pageRows = dataToDisplay.slice(startIdx, endIdx);
+
+            if (pageRows.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${headers.length}" class="p-8 text-center text-gray-500">
+                            <i class="fa-solid fa-folder-open text-3xl text-gray-300 mb-2"></i>
+                            <p class="text-sm font-medium">Tiada rekod data padan dengan penapis anda.</p>
+                        </td>
+                    </tr>`;
+            } else {
+                tbody.innerHTML = pageRows.map((row, idx) => {
+                    const bgClass = idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/20';
+                    return `
+                        <tr class="${bgClass} hover:bg-gold-50/40 transition-colors">
+                            ${headers.map(h => {
+                                const val = row[h] !== undefined ? row[h] : '';
+                                const isNum = numericColumns.includes(h);
+                                return `<td class="p-3 sm:p-4 text-xs sm:text-sm ${isNum ? 'font-mono text-gray-800' : 'text-gray-700'}">${escapeHtml(val)}</td>`;
+                            }).join('')}
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Update Pagination Controls
+            document.getElementById('paginationInfo').innerText = totalRows > 0 
+                ? `Menunjukkan ${startIdx + 1} - ${endIdx} daripada ${totalRows} rekod`
+                : 'Menunjukkan 0 rekod';
+
+            renderPaginationButtons(totalRows);
+        }
+
+        function sortTable(colHeader) {
+            if (sortColumn === colHeader) {
+                sortAscending = !sortAscending;
+            } else {
+                sortColumn = colHeader;
+                sortAscending = true;
+            }
+            renderTable();
+        }
+
+        function changePageSize() {
+            pageSize = parseInt(document.getElementById('pageSize').value, 10);
+            currentPage = 1;
+            renderTable();
+        }
+
+        function renderPaginationButtons(totalRows) {
+            const container = document.getElementById('paginationButtons');
+            container.innerHTML = '';
+
+            const totalPages = Math.ceil(totalRows / pageSize);
+            if (totalPages <= 1) return;
+
+            // Prev Button
+            const prevBtn = document.createElement('button');
+            prevBtn.className = `px-3 py-1 rounded border text-xs font-semibold ${currentPage === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white hover:bg-gold-50 text-emerald-950 border-gray-300'}`;
+            prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left"></i>';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => { currentPage--; renderTable(); };
+            container.appendChild(prevBtn);
+
+            // Page numbers
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    const pageBtn = document.createElement('button');
+                    pageBtn.className = `px-3 py-1 rounded border text-xs font-semibold ${i === currentPage ? 'bg-emerald-900 text-gold-400 border-emerald-900 shadow-sm' : 'bg-white hover:bg-gold-50 text-gray-700 border-gray-300'}`;
+                    pageBtn.innerText = i;
+                    pageBtn.onclick = () => { currentPage = i; renderTable(); };
+                    container.appendChild(pageBtn);
+                } else if (i === currentPage - 2 || i === currentPage + 2) {
+                    const dots = document.createElement('span');
+                    dots.className = 'px-1 text-gray-400 text-xs';
+                    dots.innerText = '...';
+                    container.appendChild(dots);
+                }
+            }
+
+            // Next Button
+            const nextBtn = document.createElement('button');
+            nextBtn.className = `px-3 py-1 rounded border text-xs font-semibold ${currentPage === totalPages ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white hover:bg-gold-50 text-emerald-950 border-gray-300'}`;
+            nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => { currentPage++; renderTable(); };
+            container.appendChild(nextBtn);
+        }
+
+        function renderCharts() {
+            if (filteredDataset.length === 0 || headers.length === 0) return;
+
+            const groupCol = categoricalColumns[0] || headers[0];
+            const numCol = numericColumns[0] || null;
+
+            document.getElementById('barChartTitle').innerText = numCol ? `Jumlah ${numCol} Mengikut ${groupCol}` : `Bilangan Rekod Mengikut ${groupCol}`;
+            document.getElementById('pieChartTitle').innerText = `Peratusan Mengikut ${groupCol}`;
+
+            // Group Data
+            const countsMap = {};
+            filteredDataset.forEach(row => {
+                const key = row[groupCol] || 'Lain-lain';
+                let val = 1;
+                if (numCol && row[numCol] !== undefined) {
+                    const parsed = parseFloat(String(row[numCol]).replace(/RM|\$|,/gi, '').trim());
+                    if (!isNaN(parsed)) val = parsed;
+                }
+                countsMap[key] = (countsMap[key] || 0) + val;
+            });
+
+            const labels = Object.keys(countsMap).slice(0, 10); // Limit top 10 for clean look
+            const values = labels.map(l => countsMap[l]);
+
+            // Render Bar Chart
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: numCol || 'Jumlah',
+                        data: values,
+                        backgroundColor: '#047857',
+                        borderColor: '#d4af37',
+                        borderWidth: 1.5,
+                        borderRadius: 6,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` Value: ${context.raw.toLocaleString('ms-MY')}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,0.05)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            // Render Pie / Doughnut Chart
+            const ctxPie = document.getElementById('pieChart').getContext('2d');
+            if (pieChartInstance) pieChartInstance.destroy();
+
+            pieChartInstance = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: THEME_COLORS.slice(0, labels.length),
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { size: 10 },
+                                boxWidth: 12
+                            }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+
+        function triggerPrintPDF() {
+            // Set current date in print header
+            const now = new Date();
+            document.getElementById('printDate').innerText = now.toLocaleDateString('ms-MY', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            window.print();
+        }
+
+        function toggleAutoRefresh() {
+            const isChecked = document.getElementById('toggleAutoSync').checked;
+            if (isChecked) {
+                autoSyncInterval = setInterval(fetchCSVData, 30000); // Sync every 30s
+            } else {
+                if (autoSyncInterval) clearInterval(autoSyncInterval);
+            }
+        }
+
+        function updateSyncTimeStatus(success) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('lastSyncTime').innerText = timeStr;
+            document.getElementById('syncStatusText').innerText = success ? 'Terkini' : 'Ralat Sync';
+        }
+
+        function handleFetchError(message) {
+            document.getElementById('syncStatusText').innerText = 'Ralat!';
+            document.getElementById('tableBody').innerHTML = `
+                <tr>
+                    <td colspan="100%" class="p-8 text-center text-red-600 bg-red-50">
+                        <i class="fa-solid fa-triangle-exclamation text-3xl mb-2 text-red-500"></i>
+                        <p class="font-bold text-sm">${message}</p>
+                        <p class="text-xs text-red-500 mt-1">Sila pastikan link published Google Sheet CSV anda mempunyai capaian awam.</p>
+                        <button onclick="fetchCSVData()" class="mt-4 px-4 py-2 bg-emerald-800 text-gold-300 rounded-lg text-xs font-bold">Cuba Lagi</button>
+                    </td>
+                </tr>`;
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+
+</body>
+</html>
